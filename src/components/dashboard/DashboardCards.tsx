@@ -1,17 +1,19 @@
 "use client";
 
-import { CalendarClock, ChevronRight, MessageSquareText, Sparkles, Users } from "lucide-react";
+import { CalendarClock, ChevronRight, Lightbulb, MessageSquareText, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
 import { updatePreferences } from "@/lib/actions";
-import { EQUIPMENT_BY_ID, GYM, LEVEL_LABEL, WORKOUT_BY_ID } from "@/lib/config";
-import { hourlyGymForecast, summarizeSeries } from "@/lib/forecast";
+import { comparisonInsight } from "@/lib/analytics";
+import { EQUIPMENT, EQUIPMENT_BY_ID, GYM, LEVEL_LABEL, WORKOUT_BY_ID } from "@/lib/config";
+import { type SlotPoint, hourlyForecast, hourlyGymForecast, summarizeSeries } from "@/lib/forecast";
 import { type RecommendationResult, comparisonText } from "@/lib/recommend";
 import type { GymSnapshot } from "@/lib/snapshot";
 import { formatAxisTime, formatDate, formatRange, formatRelativeDate, formatTimestamp, minutesOfDay } from "@/lib/time";
-import type { DateKey, PlannerPreferences, SavedPlan } from "@/lib/types";
+import type { DateKey, EquipmentId, PlannerPreferences, SavedPlan, WorkoutId } from "@/lib/types";
 import { useAppUI } from "../AppUI";
-import { ChartLegend, ForecastBars } from "../charts/ForecastBars";
+import { COMPARISON_COLOR, ChartLegend, ForecastBars } from "../charts/ForecastBars";
 import { LEVEL_LEGEND, levelBars } from "../charts/levelBars";
 import { EQUIPMENT_ICON, WORKOUT_ICON } from "../icons";
 import { Card, CardTitle, LEVEL_STYLES, UtilBar, buttonClass, cx, equipmentStatusLabel } from "../ui";
@@ -162,8 +164,49 @@ export function EquipmentSummary({ snapshot }: { snapshot: GymSnapshot }) {
   );
 }
 
-export function HourlyForecastCard({ date, today, now }: { date: DateKey; today: DateKey; now: number }) {
-  const points = hourlyGymForecast(date);
+type ForecastMode = "gym" | "workout" | "equipment";
+
+const FORECAST_MODES: { id: ForecastMode; label: string }[] = [
+  { id: "gym", label: "Whole gym" },
+  { id: "workout", label: "My workout" },
+  { id: "equipment", label: "Equipment" },
+];
+
+export function HourlyForecastCard({
+  date,
+  today,
+  now,
+  workout,
+}: {
+  date: DateKey;
+  today: DateKey;
+  now: number;
+  workout: WorkoutId;
+}) {
+  const [mode, setMode] = useState<ForecastMode>("gym");
+  const [equipmentId, setEquipmentId] = useState<EquipmentId>(WORKOUT_BY_ID[workout].equipment[0]);
+  const selectId = useId();
+
+  const gym = hourlyGymForecast(date);
+  const workoutConfig = WORKOUT_BY_ID[workout];
+  const equipmentNames = (ids: EquipmentId[]) =>
+    ids.map((id) => EQUIPMENT_BY_ID[id].name.toLowerCase()).join(ids.length > 2 ? ", " : " & ");
+
+  let points: SlotPoint[] = gym;
+  let seriesLabel = "Whole gym";
+  let insight: string | null = null;
+  if (mode === "workout") {
+    points = hourlyForecast(workoutConfig.equipment, date);
+    seriesLabel = `${workoutConfig.name} equipment`;
+    insight = comparisonInsight(points, gym, `the equipment for your ${workoutConfig.name} workout`, "is");
+  } else if (mode === "equipment") {
+    points = hourlyForecast([equipmentId], date);
+    seriesLabel = EQUIPMENT_BY_ID[equipmentId].name;
+    insight = comparisonInsight(points, gym, EQUIPMENT_BY_ID[equipmentId].name.toLowerCase());
+  }
+  const comparing = mode !== "gym";
+  const data = levelBars(points).map((b, i) => (comparing ? { ...b, comparison: gym[i]?.utilization } : b));
+
   const nowHour = Math.floor(minutesOfDay(now) / 60) * 60;
   const showNow = date === today && points.some((p) => p.start === nowHour);
   return (
@@ -171,16 +214,65 @@ export function HourlyForecastCard({ date, today, now }: { date: DateKey; today:
       <CardTitle id="forecast-title" action={<span className="text-xs text-subtle">Forecast · {formatDate(date)}</span>}>
         Hourly crowd forecast
       </CardTitle>
+      <div role="group" aria-label="Forecast for" className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
+        {FORECAST_MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            aria-pressed={mode === m.id}
+            onClick={() => setMode(m.id)}
+            className={cx(
+              "h-8 whitespace-nowrap rounded-lg px-1 text-xs font-semibold transition-colors",
+              mode === m.id ? "bg-brand-strong text-white shadow" : "text-muted hover:text-ink",
+            )}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      {mode === "workout" && (
+        <p className="mb-2 text-xs text-muted">
+          {workoutConfig.name} uses {equipmentNames(workoutConfig.equipment)}.
+        </p>
+      )}
+      {mode === "equipment" && (
+        <div className="mb-2 flex items-center gap-2">
+          <label htmlFor={selectId} className="text-xs text-muted">
+            Equipment
+          </label>
+          <select
+            id={selectId}
+            value={equipmentId}
+            onChange={(e) => setEquipmentId(e.target.value as EquipmentId)}
+            className="h-9 flex-1 rounded-lg border border-line-strong bg-surface-2 px-2 text-sm"
+          >
+            {EQUIPMENT.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <ForecastBars
-        data={levelBars(points)}
+        data={data}
         height={170}
         tickEvery={3}
         highlightStart={showNow ? nowHour : undefined}
-        summary={`Whole-gym forecast for ${formatDate(date)}. ${summarizeSeries(points, formatAxisTime)}`}
+        comparisonLabel={comparing ? "Whole gym" : undefined}
+        summary={`${seriesLabel} forecast for ${formatDate(date)}. ${summarizeSeries(points, formatAxisTime)}`}
       />
       <div className="mt-3">
-        <ChartLegend items={LEVEL_LEGEND} />
+        <ChartLegend
+          items={comparing ? [...LEVEL_LEGEND, { color: COMPARISON_COLOR, label: "Whole gym", line: true }] : LEVEL_LEGEND}
+        />
       </div>
+      {insight && (
+        <p className="mt-3 flex items-start gap-2 rounded-xl border border-brand/25 bg-brand/10 px-3 py-2.5 text-xs text-blue-100">
+          <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-brand-soft" aria-hidden="true" />
+          <span>{insight}</span>
+        </p>
+      )}
     </Card>
   );
 }

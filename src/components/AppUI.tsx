@@ -57,7 +57,7 @@ export function AppUIProvider({ children }: { children: ReactNode }) {
         onClose={() => setReport((r) => ({ ...r, open: false }))}
         onSubmitted={toast}
       />
-      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} onSubmitted={toast} />
+      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <div
         aria-live="polite"
         role="status"

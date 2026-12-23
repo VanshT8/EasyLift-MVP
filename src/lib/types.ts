@@ -59,6 +59,7 @@ export type ConditionReport =
 
 export type FeedbackAnswer = "yes" | "maybe" | "no";
 
+/** Legacy: feedback saved locally by earlier versions. New feedback goes to the Google Form. */
 export interface FeedbackEntry {
   id: string;
   answer: FeedbackAnswer;

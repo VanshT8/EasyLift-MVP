@@ -1,6 +1,6 @@
 import { DEFAULT_NAME } from "./config";
 import { newId, resetState, updateState } from "./storage";
-import type { ConditionReport, FeedbackAnswer, PlannerPreferences, SavedPlan } from "./types";
+import type { ConditionReport, PlannerPreferences, SavedPlan } from "./types";
 
 const cleanName = (name: string) => name.trim().slice(0, 40) || DEFAULT_NAME;
 
@@ -42,13 +42,6 @@ export function addReport(report: NewReport) {
   const entry = { ...report, id: newId(), createdAt: Date.now() } as ConditionReport;
   // Keep the most recent 50 so storage stays small.
   updateState((s) => ({ ...s, reports: [...s.reports, entry].slice(-50) }));
-}
-
-export function addFeedback(answer: FeedbackAnswer, comment: string) {
-  updateState((s) => ({
-    ...s,
-    feedback: [...s.feedback, { id: newId(), answer, comment: comment.trim().slice(0, 1000), createdAt: Date.now() }],
-  }));
 }
 
 export { resetState };
