@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useReducedMotion } from "@/lib/hooks";
 import { formatAxisTime, formatTime } from "@/lib/time";
 
@@ -11,7 +11,11 @@ export interface BarPoint {
   color: string;
   /** Short text for the tooltip, e.g. "Busy" or "Recommended session". */
   note: string;
+  /** Optional second series drawn as a line (e.g. whole-gym utilization). */
+  comparison?: number;
 }
+
+export const COMPARISON_COLOR = "#c7d2fe";
 
 /**
  * Single-series utilization bars. Callers pass a text summary that is rendered
@@ -23,6 +27,7 @@ export function ForecastBars({
   height = 180,
   highlightStart,
   tickEvery = 1,
+  comparisonLabel,
 }: {
   data: BarPoint[];
   summary: string;
@@ -30,6 +35,8 @@ export function ForecastBars({
   /** Draws a "Now" reference line at this bar. */
   highlightStart?: number;
   tickEvery?: number;
+  /** Tooltip label for the comparison line; the line is drawn only when set. */
+  comparisonLabel?: string;
 }) {
   const reducedMotion = useReducedMotion();
   const ticks = data.filter((_, i) => i % tickEvery === 0).map((d) => d.start);
@@ -38,7 +45,7 @@ export function ForecastBars({
     <figure className="m-0">
       <div style={{ height }} aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 16, right: 4, bottom: 0, left: 0 }} barCategoryGap={2}>
+          <ComposedChart data={data} margin={{ top: 16, right: 4, bottom: 0, left: 0 }} barCategoryGap={2}>
             <CartesianGrid vertical={false} stroke="#1f2a45" />
             <XAxis
               dataKey="start"
@@ -79,6 +86,11 @@ export function ForecastBars({
                     <p className="text-muted">
                       {Math.round(p.utilization * 100)}% predicted use · {p.note}
                     </p>
+                    {comparisonLabel && p.comparison !== undefined && (
+                      <p className="text-muted">
+                        {comparisonLabel}: {Math.round(p.comparison * 100)}%
+                      </p>
+                    )}
                   </div>
                 );
               }}
@@ -88,7 +100,19 @@ export function ForecastBars({
                 <Cell key={d.start} fill={d.color} />
               ))}
             </Bar>
-          </BarChart>
+            {comparisonLabel && (
+              <Line
+                dataKey="comparison"
+                type="monotone"
+                stroke={COMPARISON_COLOR}
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                activeDot={{ r: 3, fill: COMPARISON_COLOR, stroke: "none" }}
+                isAnimationActive={!reducedMotion}
+              />
+            )}
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
       <figcaption className="mt-2 text-xs text-muted">{summary}</figcaption>
@@ -96,12 +120,16 @@ export function ForecastBars({
   );
 }
 
-export function ChartLegend({ items }: { items: { color: string; label: string }[] }) {
+export function ChartLegend({ items }: { items: { color: string; label: string; line?: boolean }[] }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Chart legend">
       {items.map((i) => (
         <li key={i.label} className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm" style={{ background: i.color }} aria-hidden="true" />
+          {i.line ? (
+            <span className="w-4 border-t-2 border-dashed" style={{ borderColor: i.color }} aria-hidden="true" />
+          ) : (
+            <span className="size-2.5 rounded-sm" style={{ background: i.color }} aria-hidden="true" />
+          )}
           {i.label}
         </li>
       ))}

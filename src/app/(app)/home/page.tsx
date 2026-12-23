@@ -77,7 +77,7 @@ function HomeView() {
           <RecommendationCard result={result} preferences={preferences} date={date} today={today} />
         </div>
         <div className="lg:col-span-2">
-          <HourlyForecastCard date={date} today={today} now={now} />
+          <HourlyForecastCard date={date} today={today} now={now} workout={preferences.workout} />
         </div>
       </div>
 

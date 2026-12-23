@@ -1,13 +1,15 @@
 "use client";
 
-import { CalendarClock, Dumbbell, House, Megaphone, MessageSquareText, Settings } from "lucide-react";
+import { Building2, CalendarClock, Dumbbell, House, Info, Megaphone, MessageSquareText, Menu, PlayCircle, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useId } from "react";
 import { GYM } from "@/lib/config";
 import { useNow, useStoredState } from "@/lib/hooks";
+import { LINKS } from "@/lib/links";
 import { AppUIProvider, useAppUI } from "./AppUI";
 import { DemoBadge } from "./DemoBadge";
+import { ExternalLink } from "./ExternalLink";
 import { Logo, LogoMark } from "./Logo";
 import { Skeleton, cx } from "./ui";
 
@@ -17,6 +19,11 @@ const NAV = [
   { href: "/plan", label: "Plan", icon: CalendarClock },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
+
+const MANAGER_NAV = { href: "/manager", label: "For Gym Managers", icon: Building2 } as const;
+
+/** Routes that work without onboarding (the manager preview is for gym operators, not members). */
+const PUBLIC_ROUTES: string[] = [MANAGER_NAV.href];
 
 /** Renders page content only once client state (localStorage + clock) is available. */
 export function ReadyGate({ children }: { children: ReactNode }) {
@@ -29,7 +36,8 @@ export function ReadyGate({ children }: { children: ReactNode }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const state = useStoredState();
   const router = useRouter();
-  const needsWelcome = state !== null && !state.profile.onboarded;
+  const pathname = usePathname();
+  const needsWelcome = state !== null && !state.profile.onboarded && !PUBLIC_ROUTES.includes(pathname);
 
   useEffect(() => {
     if (needsWelcome) router.replace("/");
@@ -58,6 +66,9 @@ function useActive() {
   return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 }
 
+const SIDEBAR_LINK =
+  "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-ink";
+
 function Sidebar() {
   const isActive = useActive();
   const { openReport, openFeedback } = useAppUI();
@@ -67,7 +78,7 @@ function Sidebar() {
         <Logo />
       </Link>
       <nav aria-label="Main" className="space-y-1">
-        {NAV.map(({ href, label, icon: Icon }) => {
+        {[...NAV, MANAGER_NAV].map(({ href, label, icon: Icon }) => {
           const active = isActive(href);
           return (
             <Link
@@ -86,6 +97,17 @@ function Sidebar() {
         })}
       </nav>
 
+      <div className="mt-6 space-y-1 border-t border-line pt-4">
+        <ExternalLink href={LINKS.website} className={SIDEBAR_LINK} iconClassName="ml-auto size-4">
+          <Info className="size-5" aria-hidden="true" />
+          About EasyLift
+        </ExternalLink>
+        <ExternalLink href={LINKS.demo} className={SIDEBAR_LINK} iconClassName="ml-auto size-4">
+          <PlayCircle className="size-5" aria-hidden="true" />
+          Watch demo
+        </ExternalLink>
+      </div>
+
       <div className="mt-auto space-y-3">
         <div className="rounded-2xl border border-line bg-surface-2 p-4">
           <p className="text-xs font-medium uppercase tracking-wide text-subtle">Your gym</p>
@@ -93,19 +115,11 @@ function Sidebar() {
           <p className="mt-0.5 text-xs text-muted">Sample scenario · fictional counts</p>
           <DemoBadge className="mt-3" />
         </div>
-        <button
-          type="button"
-          onClick={() => openReport()}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-ink"
-        >
+        <button type="button" onClick={() => openReport()} className={SIDEBAR_LINK}>
           <Megaphone className="size-5" aria-hidden="true" />
           Report conditions
         </button>
-        <button
-          type="button"
-          onClick={openFeedback}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-ink"
-        >
+        <button type="button" onClick={openFeedback} className={SIDEBAR_LINK}>
           <MessageSquareText className="size-5" aria-hidden="true" />
           Give feedback
         </button>
@@ -121,8 +135,62 @@ function MobileHeader() {
         <LogoMark className="h-6 w-auto" />
         <span className="font-bold tracking-tight">EasyLift</span>
       </Link>
-      <DemoBadge />
+      <div className="flex items-center gap-2">
+        <DemoBadge />
+        <MobileMenu />
+      </div>
     </header>
+  );
+}
+
+const MENU_ITEM = "flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-ink hover:bg-surface-3";
+
+/** Secondary destinations on small screens, so the bottom nav stays at four items. */
+function MobileMenu() {
+  const id = useId();
+  const { openFeedback } = useAppUI();
+  const hide = () => document.getElementById(id)?.hidePopover();
+  return (
+    <>
+      <button
+        type="button"
+        popoverTarget={id}
+        aria-label="More"
+        className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
+      >
+        <Menu className="size-5" aria-hidden="true" />
+      </button>
+      <div
+        id={id}
+        popover="auto"
+        aria-label="More"
+        className="m-0 ml-auto mr-3 mt-14 w-64 rounded-2xl border border-line-strong bg-surface-2 p-2 text-ink shadow-2xl backdrop:bg-black/40"
+      >
+        <Link href={MANAGER_NAV.href} onClick={hide} className={MENU_ITEM}>
+          <Building2 className="size-5 text-brand-soft" aria-hidden="true" />
+          {MANAGER_NAV.label}
+        </Link>
+        <ExternalLink href={LINKS.website} onClick={hide} className={MENU_ITEM} iconClassName="ml-auto size-4">
+          <Info className="size-5 text-brand-soft" aria-hidden="true" />
+          About EasyLift
+        </ExternalLink>
+        <ExternalLink href={LINKS.demo} onClick={hide} className={MENU_ITEM} iconClassName="ml-auto size-4">
+          <PlayCircle className="size-5 text-brand-soft" aria-hidden="true" />
+          Watch demo
+        </ExternalLink>
+        <button
+          type="button"
+          onClick={() => {
+            hide();
+            openFeedback();
+          }}
+          className={MENU_ITEM}
+        >
+          <MessageSquareText className="size-5 text-brand-soft" aria-hidden="true" />
+          Give feedback
+        </button>
+      </div>
+    </>
   );
 }
 

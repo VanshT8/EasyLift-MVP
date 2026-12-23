@@ -1,13 +1,15 @@
 "use client";
 
-import { ArrowRight, CalendarClock, ChartColumn, Users } from "lucide-react";
+import { ArrowRight, CalendarClock, ChartColumn, Info, PlayCircle, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { ExternalLink } from "@/components/ExternalLink";
 import { LogoFull, LogoMark } from "@/components/Logo";
-import { Button } from "@/components/ui";
+import { Button, buttonClass } from "@/components/ui";
 import { completeOnboarding } from "@/lib/actions";
 import { DEFAULT_NAME, GYM } from "@/lib/config";
 import { useStoredState } from "@/lib/hooks";
+import { LINKS } from "@/lib/links";
 
 const BENEFITS = [
   { icon: Users, title: "Equipment availability", body: "See how many racks, benches, and machines are free." },
@@ -61,6 +63,16 @@ function Welcome() {
               </li>
             ))}
           </ul>
+          <div className="mt-8 flex flex-wrap justify-center gap-2 lg:justify-start">
+            <ExternalLink href={LINKS.website} className={buttonClass("secondary", "sm")}>
+              <Info className="size-4" aria-hidden="true" />
+              About EasyLift
+            </ExternalLink>
+            <ExternalLink href={LINKS.demo} className={buttonClass("secondary", "sm")}>
+              <PlayCircle className="size-4" aria-hidden="true" />
+              Watch Demo
+            </ExternalLink>
+          </div>
         </div>
 
         <form
@@ -71,7 +83,7 @@ function Welcome() {
           }}
         >
           <h2 className="text-xl font-semibold">Try the demo</h2>
-          <p className="mt-1 text-sm text-muted">No account needed. Everything stays in this browser.</p>
+          <p className="mt-1 text-sm text-muted">No account needed. Your plans and reports stay in this browser.</p>
 
           <label htmlFor={nameId} className="mt-6 block text-sm font-medium">
             First name <span className="font-normal text-subtle">(optional)</span>
